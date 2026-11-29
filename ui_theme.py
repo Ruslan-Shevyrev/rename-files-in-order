@@ -1,3 +1,4 @@
+import tkinter as tk
 from tkinter import ttk
 
 import customtkinter as ctk
@@ -59,3 +60,46 @@ def entry(parent, **options):
         parent, font=FONT, text_color=TEXT, fg_color=FIELD, border_color=BORDER,
         border_width=1, corner_radius=8, height=34, **options,
     )
+
+
+def add_tooltip(button):
+    """Show the button's localized label after a short hover."""
+    pending = None
+    popup = None
+
+    def show():
+        nonlocal pending, popup
+        pending = None
+        popup = tk.Toplevel(button)
+        popup.withdraw()
+        popup.overrideredirect(True)
+        popup.transient(button.winfo_toplevel())
+        label = tk.Label(
+            popup, text=button.cget('text'), font=FONT,
+            background=active_color(FIELD), foreground=active_color(TEXT),
+            highlightbackground=active_color(BORDER), highlightthickness=1, padx=8, pady=4,
+        )
+        label.pack()
+        popup.update_idletasks()
+        x = button.winfo_rootx()
+        y = button.winfo_rooty() + button.winfo_height() + 5
+        popup.geometry(f'+{x}+{y}')
+        popup.deiconify()
+
+    def hide(_event=None):
+        nonlocal pending, popup
+        if pending is not None:
+            button.after_cancel(pending)
+            pending = None
+        if popup is not None:
+            popup.destroy()
+            popup = None
+
+    def schedule(_event):
+        nonlocal pending
+        hide()
+        pending = button.after(450, show)
+
+    button.bind('<Enter>', schedule, add='+')
+    for event in ('<Leave>', '<ButtonPress>', '<Destroy>'):
+        button.bind(event, hide, add='+')

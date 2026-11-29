@@ -11,7 +11,7 @@ import customtkinter as ctk
 
 from media_dates import read_photo_dates, read_video_dates
 from renamer import file_suffix, natural_key
-from ui_theme import ACCENT, ACCENT_HOVER, BORDER, FONT, HEADING_FONT, HOVER, MUTED, PANEL, PANEL_STYLE, SELECTION, TEXT, WHITE, active_color
+from ui_theme import ACCENT, ACCENT_HOVER, BORDER, FONT, HEADING_FONT, HOVER, MUTED, PANEL, PANEL_STYLE, SELECTION, TEXT, WHITE, active_color, add_tooltip
 
 try:
     from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageTk
@@ -86,8 +86,13 @@ class FolderPreview(ctk.CTkFrame):
             command=self.go_up, state='disabled',
         )
         self.up_button.grid(row=0, column=1, sticky='e', padx=(8, 4), pady=(0, 8))
+        self.explorer_button = ttk.Button(body, command=self.open_in_explorer, state='disabled')
+        if os.name == 'nt':
+            self.explorer_button.grid(row=0, column=2, sticky='e', padx=(0, 4), pady=(0, 8))
+        add_tooltip(self.up_button)
+        add_tooltip(self.explorer_button)
         sort_button = self.sort_button = ttk.Menubutton(body)
-        sort_button.grid(row=0, column=2, sticky='e', pady=(0, 8))
+        sort_button.grid(row=0, column=3, sticky='e', pady=(0, 8))
         sort_menu = self.sort_menu = tk.Menu(sort_button, tearoff=False)
         self.sort_labels = {}
         sort_button.configure(menu=sort_menu)
@@ -123,15 +128,15 @@ class FolderPreview(ctk.CTkFrame):
         for field in self.DATE_COLUMNS:
             self.tree.column(field, width=174, minwidth=110, stretch=False)
             self.tree.heading(field, command=lambda field=field: self.sort_by(field))
-        self.tree.grid(row=1, column=0, columnspan=3, sticky='nsew')
+        self.tree.grid(row=1, column=0, columnspan=4, sticky='nsew')
         scrollbar = ctk.CTkScrollbar(
             body, orientation='vertical', command=self.tree.yview, button_color=BORDER, button_hover_color=HOVER,
         )
-        scrollbar.grid(row=1, column=3, sticky='ns')
+        scrollbar.grid(row=1, column=4, sticky='ns')
         horizontal = ctk.CTkScrollbar(
             body, orientation='horizontal', command=self.tree.xview, button_color=BORDER, button_hover_color=HOVER,
         )
-        horizontal.grid(row=2, column=0, columnspan=3, sticky='ew')
+        horizontal.grid(row=2, column=0, columnspan=4, sticky='ew')
         self.tree.configure(yscrollcommand=scrollbar.set, xscrollcommand=horizontal.set)
         self.context_menu = tk.Menu(self.tree, tearoff=False)
         self.context_file = None
@@ -144,7 +149,7 @@ class FolderPreview(ctk.CTkFrame):
         self.tree.bind('<Return>', self.open_selected_folder)
         self.tree.bind('<space>', lambda _event: self.select_row(self.tree.focus()))
         self.status = ctk.CTkLabel(body, justify='left', font=FONT, text_color=MUTED)
-        self.status.grid(row=3, column=0, columnspan=4, sticky='ew', pady=(8, 0))
+        self.status.grid(row=3, column=0, columnspan=5, sticky='ew', pady=(8, 0))
         self.update_language()
         self.update_theme()
 
@@ -161,6 +166,8 @@ class FolderPreview(ctk.CTkFrame):
         self.file_icon = self.make_icon(folder=False)
         self.up_icon = self.make_up_icon()
         self.up_button.configure(image=self.up_icon)
+        self.explorer_icon = self.make_explorer_icon()
+        self.explorer_button.configure(image=self.explorer_icon)
         for row in self.folders:
             self.tree.item(row, image=self.folder_icon)
         for row in self.entries:
@@ -170,6 +177,7 @@ class FolderPreview(ctk.CTkFrame):
     def update_language(self):
         self.heading.configure(text=self.translate('heading.folder_contents'))
         self.up_button.configure(text=self.translate('button.parent_folder'))
+        self.explorer_button.configure(text=self.translate('button.open_explorer'))
         self.sort_button.configure(text=self.translate('menu.sort'))
         for index, label in self.sort_labels.items():
             self.sort_menu.entryconfigure(index, label=self.translate(label))
@@ -207,6 +215,16 @@ class FolderPreview(ctk.CTkFrame):
             icon.put('#ffffff', to=(10 - offset, 7 + offset, 12 + offset, 8 + offset))
         return icon
 
+    def make_explorer_icon(self):
+        icon = tk.PhotoImage(master=self, width=22, height=20)
+        icon.put(active_color(ACCENT_HOVER), to=(2, 4, 10, 9))
+        icon.put(active_color(ACCENT), to=(2, 7, 20, 17))
+        icon.put(WHITE, to=(13, 7, 19, 9))
+        icon.put(WHITE, to=(17, 8, 19, 13))
+        for offset in range(6):
+            icon.put(WHITE, to=(11 + offset, 13 - offset, 13 + offset, 15 - offset))
+        return icon
+
     def show_folder(self, folder):
         self.cancel_thumbnails()
         self.cancel_dates()
@@ -222,6 +240,7 @@ class FolderPreview(ctk.CTkFrame):
         self.highlighted_folder = None
         self.folder = None
         self.up_button.state(['disabled'])
+        self.explorer_button.state(['disabled'])
         self.folder_values = {}
         if folder is None:
             self.folder_messages = ['status.choose_folder']
@@ -261,6 +280,7 @@ class FolderPreview(ctk.CTkFrame):
             return
 
         self.folder = folder
+        self.explorer_button.state(['!disabled'])
         if folder.parent != folder:
             self.up_button.state(['!disabled'])
         thumbnails = []
@@ -496,6 +516,17 @@ class FolderPreview(ctk.CTkFrame):
         if not entry.is_file() or not properties(parent.winfo_id(), shop_filepath, str(entry), None):
             messagebox.showerror(
                 self.translate('menu.file_properties'), self.translate('error.file_properties'), parent=parent,
+            )
+
+    def open_in_explorer(self):
+        if self.folder is None:
+            return
+        try:
+            os.startfile(str(self.folder), 'explore')
+        except OSError:
+            messagebox.showerror(
+                self.translate('button.open_explorer'), self.translate('error.open_explorer'),
+                parent=self.winfo_toplevel(),
             )
 
     def go_up(self):
