@@ -21,7 +21,9 @@
 
 ## Запуск из исходников
 
-В PowerShell из корня проекта с Python 3.13:
+Выполните команды для своей системы из корня проекта. Нужен Python 3.13 или новее с Tkinter.
+
+### Windows (PowerShell)
 
 ```powershell
 python -m venv .venv
@@ -29,7 +31,17 @@ python -m venv .venv
 .\.venv\Scripts\python.exe rename_files.py
 ```
 
-Интерфейс использует Tkinter. Pillow создаёт миниатюры изображений, а FFmpeg из `imageio-ffmpeg` извлекает кадры из видео.
+### Linux (Bash)
+
+```bash
+python3 -m venv .venv-linux
+./.venv-linux/bin/python -m pip install -r requirements.txt
+./.venv-linux/bin/python rename_files.py
+```
+
+Если `python3` указывает на более старую версию, используйте `python3.13` в первой команде.
+
+Интерфейс использует CustomTkinter и Tkinter. Pillow создаёт миниатюры изображений, а FFmpeg из `imageio-ffmpeg` извлекает кадры из видео.
 
 ## Сборка для Windows x64
 
@@ -53,11 +65,11 @@ python -m venv .venv
 На Linux нужны Python 3.13 или новее с Tkinter и Bash. Скрипт использует отдельное окружение `.venv-linux`.
 
 ```bash
-bash ./build.sh v1.0.0
+bash ./build.sh v{VERSION}
 ./dist/linux/RenameFilesInOrder/RenameFilesInOrder
 ```
 
-Чтобы указать конкретный Python при создании окружения, запустите `RENAME_BUILD_PYTHON=python3.13 bash ./build.sh v1.0.0`. Архив сохраняется в `dist/RenameFilesInOrder-v1.0.0-linux-x86_64.tar.gz`. GitHub Actions собирает Linux-версию на Ubuntu 22.04 и прикрепляет архивы для Windows и Linux к одному релизу.
+Чтобы указать конкретный Python при создании окружения, запустите `RENAME_BUILD_PYTHON=python3.13 bash ./build.sh v{VERSION}`. Архив сохраняется в `dist/RenameFilesInOrder-v{VERSION}-linux-x86_64.tar.gz`.
 
 <table>
 	<tr>

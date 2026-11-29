@@ -23,7 +23,9 @@ With an empty selection, the app renames every file in the open folder in filena
 
 ## Run from source
 
-With Python 3.13, run these commands in PowerShell from the project root.
+Run the commands for your platform from the project root. Use Python 3.13 or newer with Tkinter.
+
+### Windows (PowerShell)
 
 ```powershell
 python -m venv .venv
@@ -31,7 +33,17 @@ python -m venv .venv
 .\.venv\Scripts\python.exe rename_files.py
 ```
 
-The interface uses Tkinter. Pillow generates image thumbnails, and FFmpeg from `imageio-ffmpeg` extracts video frames.
+### Linux (Bash)
+
+```bash
+python3 -m venv .venv-linux
+./.venv-linux/bin/python -m pip install -r requirements.txt
+./.venv-linux/bin/python rename_files.py
+```
+
+Use `python3.13` in the first command if `python3` points to an older version.
+
+The interface uses CustomTkinter and Tkinter. Pillow generates image thumbnails, and FFmpeg from `imageio-ffmpeg` extracts video frames.
 
 ## Build for Windows x64
 
@@ -55,11 +67,11 @@ The archive is saved as `dist\RenameFilesInOrder-v{VERSION}-windows-x64.zip`.
 On Linux, use Python 3.13 or newer with Tkinter and Bash. The script uses a separate `.venv-linux` environment.
 
 ```bash
-bash ./build.sh v1.0.0
+bash ./build.sh v{VERSION}
 ./dist/linux/RenameFilesInOrder/RenameFilesInOrder
 ```
 
-To use a specific Python executable, run `RENAME_BUILD_PYTHON=python3.13 bash ./build.sh v1.0.0` when creating the environment. The archive is saved as `dist/RenameFilesInOrder-v1.0.0-linux-x86_64.tar.gz`. GitHub Actions builds on Ubuntu 22.04 and attaches both Windows and Linux archives to the same release.
+To use a specific Python executable, run `RENAME_BUILD_PYTHON=python3.13 bash ./build.sh v{VERSION}` when creating the environment. The archive is saved as `dist/RenameFilesInOrder-v{VERSION}-linux-x86_64.tar.gz`. GitHub Actions builds on Ubuntu 22.04 and attaches both Windows and Linux archives to the same release.
 
 <table>
 	<tr>
