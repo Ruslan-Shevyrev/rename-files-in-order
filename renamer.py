@@ -2,7 +2,7 @@ import re
 from pathlib import Path
 from tempfile import mkdtemp
 
-from localization import translate
+from localization import DEFAULT_LANGUAGE, translate
 
 
 def natural_key(s):
@@ -15,11 +15,11 @@ def file_suffix(filename):
     return Path(re.sub(r'^\d+\. ', '', filename)).suffix
 
 
-def rename_files(folder, name, start_number=1, *, selected_files=(), append_remaining=False, language='ru'):
+def rename_files(folder, name, start_number=1, *, selected_files=(), append_remaining=False, language=DEFAULT_LANGUAGE):
     if type(start_number) is not int or start_number < 0:
-        raise ValueError(translate(language, 'Начальный номер должен быть целым числом от 0.'))
+        raise ValueError(translate(language, 'error.start_number'))
     if not name or re.search(r'[<>:"/\\|?*\x00-\x1f]', name) or name.endswith('.'):
-        raise ValueError(translate(language, 'Введите имя без запрещённых символов и точки в конце.'))
+        raise ValueError(translate(language, 'error.invalid_name'))
 
     files = sorted(
         (file for file in folder.iterdir() if file.is_file()),
@@ -29,7 +29,7 @@ def rename_files(folder, name, start_number=1, *, selected_files=(), append_rema
         selected = list(selected_files)
         selected_paths = set(selected)
         if len(selected_paths) != len(selected) or not selected_paths <= set(files):
-            raise ValueError(translate(language, 'Выбранные файлы изменились. Обновите список и повторите выбор.'))
+            raise ValueError(translate(language, 'error.selection_changed'))
         remaining = [file for file in files if file not in selected_paths] if append_remaining else []
         files = selected + remaining
     rename_paths = set(files)
@@ -40,7 +40,7 @@ def rename_files(folder, name, start_number=1, *, selected_files=(), append_rema
         if source.name == target.name:
             continue
         if target not in rename_paths and (target.exists() or target.is_symlink()):
-            raise ValueError(translate(language, 'Имя уже занято: {name}', name=target.name))
+            raise ValueError(translate(language, 'error.name_in_use', name=target.name))
         changes.append((source, target))
     if not changes:
         return 0
@@ -56,7 +56,7 @@ def rename_files(folder, name, start_number=1, *, selected_files=(), append_rema
             staged.append((source, temporary))
         for (_, temporary), (_, target) in zip(staged, changes):
             if target.exists() or target.is_symlink():
-                raise FileExistsError(translate(language, 'Имя уже занято: {name}', name=target.name))
+                raise FileExistsError(translate(language, 'error.name_in_use', name=target.name))
             temporary.rename(target)
             completed.append((target, temporary))
     except OSError:
@@ -65,12 +65,11 @@ def rename_files(folder, name, start_number=1, *, selected_files=(), append_rema
                 target.rename(temporary)
             for source, temporary in reversed(staged):
                 if source.exists() or source.is_symlink():
-                    raise FileExistsError(translate(language, 'Имя уже занято: {name}', name=source.name))
+                    raise FileExistsError(translate(language, 'error.name_in_use', name=source.name))
                 temporary.rename(source)
         except OSError as error:
             raise OSError(
-                translate(language, 'Не удалось полностью восстановить исходные имена. '
-                          'Проверьте папки {folder} и {staging}.\n{error}',
+                translate(language, 'error.rollback',
                           folder=folder, staging=staging, error=error)
             ) from error
         staging.rmdir()

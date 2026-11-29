@@ -1,59 +1,18 @@
 import sys
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox
 
+import customtkinter as ctk
+
+from chevron_option_menu import ChevronOptionMenu
 from folder_preview import FolderPreview
-from localization import translate
+from localization import DEFAULT_LANGUAGE, LANGUAGES, translate
 from renamer import rename_files
-
-
-def configure_theme(root):
-    background = '#101321'
-    panel = '#191d30'
-    field = '#222740'
-    border = '#343956'
-    text = '#f4f1ff'
-    accent = '#7446ee'
-    root.configure(background=background)
-    root.option_add('*Menu.background', panel)
-    root.option_add('*Menu.foreground', text)
-    root.option_add('*Menu.activeBackground', '#3c2b68')
-    root.option_add('*Menu.activeForeground', text)
-    style = ttk.Style(root)
-    style.theme_use('clam')
-    style.configure('.', background=panel, foreground=text, font=('Segoe UI', 10))
-    style.configure('Panel.TFrame', borderwidth=1, relief='solid', bordercolor=border)
-    style.configure('Heading.TLabel', font=('Segoe UI', 13, 'bold'))
-    style.configure('Status.TLabel', foreground='#b8b5d0')
-    style.configure('TEntry', fieldbackground=field, foreground=text, insertcolor=text,
-                    bordercolor=border, lightcolor=field, darkcolor=field, padding=(9, 7))
-    style.map('TEntry', bordercolor=[('focus', '#ad89ff')])
-    for name in ('TButton', 'TMenubutton'):
-        style.configure(name, background=field, bordercolor=border, lightcolor=field,
-                        darkcolor=field, arrowcolor=text, padding=(10, 7))
-        style.map(name, background=[('pressed', '#4a347a'), ('active', '#343052')],
-                  foreground=[('disabled', '#85839e')])
-    style.configure('Accent.TButton', background=accent, bordercolor=accent,
-                    lightcolor=accent, darkcolor=accent, padding=(16, 9),
-                    font=('Segoe UI', 10, 'bold'))
-    style.map('Accent.TButton', background=[('pressed', '#6336d5'), ('active', '#865cff')])
-    style.map('TCombobox', fieldbackground=[('readonly', field)],
-              foreground=[('readonly', text)], selectbackground=[('readonly', field)],
-              selectforeground=[('readonly', text)])
-    style.configure('TCombobox', background=field, bordercolor=border, arrowcolor=text,
-                    lightcolor=field, darkcolor=field, padding=4)
-    root.option_add('*TCombobox*Listbox.background', field)
-    root.option_add('*TCombobox*Listbox.foreground', text)
-    style.configure('TCheckbutton', indicatorbackground=field, indicatorforeground=text,
-                    indicatorbordercolor=border, padding=(0, 4))
-    style.map('TCheckbutton', indicatorbackground=[('selected', accent)],
-              background=[('active', panel)])
-    style.configure('Vertical.TScrollbar', background=border, troughcolor=panel,
-                    bordercolor=panel, lightcolor=border, darkcolor=border, arrowcolor=text)
-    style.configure('FolderPreview.Treeview', background=background, fieldbackground=background,
-                    foreground=text, bordercolor=border, lightcolor=background, darkcolor=background)
-    return background
+from ui_theme import (
+    ACCENT, BACKGROUND, BORDER, FIELD, FONT, HEADING_FONT, HOVER, MUTED, PANEL_STYLE,
+    TEXT, WHITE, active_color, button, configure_native_widgets, entry,
+)
 
 
 def handle_clipboard_shortcut(event):
@@ -69,21 +28,27 @@ def handle_clipboard_shortcut(event):
 
 
 def run():
-    root = tk.Tk()
-    background = configure_theme(root)
+    ctk.set_appearance_mode('Dark')
+    root = ctk.CTk(fg_color=BACKGROUND)
+    configure_native_widgets(root)
     root.title('Rename in Order')
-    icon_path = Path(__file__).resolve().parent / 'assets' / 'rename-icon.png'
-    root.iconphoto(True, tk.PhotoImage(master=root, file=str(icon_path)))
+    assets = Path(__file__).resolve().parent / 'assets'
+    if root.tk.call('tk', 'windowingsystem') == 'win32':
+        root.iconbitmap(str(assets / 'rename-icon.ico'))
+    else:
+        root.iconphoto(True, tk.PhotoImage(master=root, file=str(assets / 'rename-icon.png')))
     root.geometry('1080x560')
     root.minsize(760, 360)
     root.columnconfigure(0, weight=1)
     root.rowconfigure(0, weight=1)
 
     panes = tk.PanedWindow(
-        root, orient='horizontal', sashwidth=10, borderwidth=0, background=background,
+        root, orient='horizontal', sashwidth=10, borderwidth=0, background=active_color(BACKGROUND),
     )
     panes.grid(sticky='nsew', padx=12, pady=12)
-    form = ttk.Frame(panes, padding=20, style='Panel.TFrame')
+    form_panel = ctk.CTkFrame(panes, **PANEL_STYLE)
+    form = ctk.CTkFrame(form_panel, fg_color='transparent')
+    form.pack(fill='both', expand=True, padx=20, pady=20)
     form.columnconfigure(1, weight=1)
     launch_file = sys.executable if getattr(sys, 'frozen', False) else __file__
     path = tk.StringVar(value=str(Path(launch_file).resolve().parent))
@@ -91,12 +56,13 @@ def run():
     start_number = tk.StringVar(value='1')
     append_remaining = tk.BooleanVar(value=False)
     status = tk.StringVar()
-    language = tk.StringVar(value='Русский')
+    language_codes = {label: code for code, label in LANGUAGES.items()}
+    language = tk.StringVar(value=LANGUAGES[DEFAULT_LANGUAGE])
     last_count = None
     labels = []
 
     def current_language():
-        return 'en' if language.get() == 'English' else 'ru'
+        return language_codes[language.get()]
 
     def tr(message, **values):
         return translate(current_language(), message, **values)
@@ -106,19 +72,25 @@ def run():
         widget.configure(text=tr(message))
         return widget
 
-    def update_language(_event):
+    def update_language(_choice):
         for widget, message in labels:
             widget.configure(text=tr(message))
         preview.update_language()
         update_status()
 
+    def update_theme(mode):
+        ctk.set_appearance_mode(mode)
+        panes.configure(background=active_color(BACKGROUND))
+        configure_native_widgets(root)
+        preview.update_theme()
+
     def update_status():
-        status.set('' if last_count is None else tr('Переименовано файлов: {count}', count=last_count))
+        status.set('' if last_count is None else tr('status.renamed', count=last_count))
     refresh_job = None
 
     preview = FolderPreview(panes, lambda folder: path.set(str(folder)), tr)
     panes.add(preview, width=460, minsize=280, stretch='always')
-    panes.add(form, width=615, minsize=380, stretch='always')
+    panes.add(form_panel, width=615, minsize=380, stretch='always')
 
     def refresh_preview():
         nonlocal refresh_job
@@ -138,7 +110,7 @@ def run():
     refresh_preview()
 
     def choose_folder():
-        selected = filedialog.askdirectory(parent=root, title=tr('Выберите папку'))
+        selected = filedialog.askdirectory(parent=root, title=tr('dialog.choose_folder'))
         if selected:
             path.set(selected)
             refresh_preview()
@@ -150,11 +122,11 @@ def run():
         try:
             folder = path.get().strip()
             if not folder:
-                raise ValueError(tr('Укажите папку с файлами.'))
+                raise ValueError(tr('error.folder_required'))
             try:
                 first_number = int(start_number.get())
             except ValueError:
-                raise ValueError(tr('Начальный номер должен быть целым числом от 0.')) from None
+                raise ValueError(tr('error.start_number')) from None
             folder = Path(folder).absolute()
             selected = preview.selected_files() if folder == preview.folder else ()
             last_count = rename_files(
@@ -163,41 +135,65 @@ def run():
                 language=current_language(),
             )
         except (OSError, ValueError) as error:
-            messagebox.showerror(tr('Ошибка переименования'), str(error), parent=root)
+            messagebox.showerror(tr('error.rename'), str(error), parent=root)
             return
         update_status()
         refresh_preview()
 
-    header = ttk.Frame(form)
+    header = ctk.CTkFrame(form, fg_color='transparent')
     header.grid(row=0, column=0, columnspan=3, sticky='ew', pady=(0, 18))
-    localized(ttk.Label(header, style='Heading.TLabel'), 'Параметры переименования').pack(side='left')
-    language_picker = ttk.Combobox(
-        header, textvariable=language, values=('Русский', 'English'), state='readonly', width=8,
+    appearance = ctk.CTkFrame(header, fg_color='transparent')
+    language_picker = ChevronOptionMenu(
+        appearance, variable=language, values=list(LANGUAGES.values()), command=update_language,
+        font=FONT, dropdown_font=FONT, width=112, height=34, corner_radius=8,
+        fg_color=FIELD, button_color=FIELD, button_hover_color=HOVER, text_color=TEXT,
+        dropdown_fg_color=FIELD, dropdown_hover_color=HOVER, dropdown_text_color=TEXT,
     )
-    language_picker.pack(side='right', padx=(8, 0))
-    language_picker.bind('<<ComboboxSelected>>', update_language)
-    localized(ttk.Label(form), 'Папка').grid(row=1, column=0, sticky='w')
-    path_entry = ttk.Entry(form, textvariable=path, width=34)
+    language_picker.pack(side='left')
+    theme_picker = ChevronOptionMenu(
+        appearance, values=['Dark', 'Light'], command=update_theme,
+        font=FONT, dropdown_font=FONT, width=105, height=34, corner_radius=8,
+        fg_color=FIELD, button_color=FIELD, button_hover_color=HOVER, text_color=TEXT,
+        dropdown_fg_color=FIELD, dropdown_hover_color=HOVER, dropdown_text_color=TEXT,
+    )
+    theme_picker.pack(side='left', padx=(8, 0))
+    theme_picker.set(ctk.get_appearance_mode())
+    heading = localized(ctk.CTkLabel(header, font=HEADING_FONT, text_color=TEXT), 'heading.settings')
+    header.columnconfigure(0, weight=1)
+    appearance.grid(row=0, column=1, sticky='e')
+    heading.grid(row=0, column=0, sticky='w')
+
+    def fit_header(event):
+        stacked = event.width < heading.winfo_reqwidth() + appearance.winfo_reqwidth() + 12
+        heading.grid_configure(row=int(stacked), columnspan=2 if stacked else 1)
+
+    header.bind('<Configure>', fit_header)
+    localized(ctk.CTkLabel(form, font=FONT, text_color=TEXT), 'field.folder').grid(row=1, column=0, sticky='w')
+    path_entry = entry(form, textvariable=path, width=180)
     path_entry.grid(row=1, column=1, sticky='ew', padx=8)
     path_entry.bind('<Return>', lambda _event: refresh_preview())
-    localized(ttk.Button(form, command=choose_folder), 'Обзор…').grid(row=1, column=2)
-    localized(ttk.Label(form), 'Имя').grid(row=2, column=0, sticky='w', pady=10)
-    name_entry = ttk.Entry(form, textvariable=name)
+    localized(button(form, command=choose_folder), 'button.browse').grid(row=1, column=2)
+    localized(ctk.CTkLabel(form, font=FONT, text_color=TEXT), 'field.name').grid(row=2, column=0, sticky='w', pady=10)
+    name_entry = entry(form, textvariable=name)
     name_entry.grid(row=2, column=1, sticky='ew', padx=8, pady=10)
-    localized(ttk.Label(form), 'Начальный номер').grid(row=3, column=0, sticky='w')
-    start_number_entry = ttk.Entry(form, textvariable=start_number, width=8)
+    localized(ctk.CTkLabel(form, font=FONT, text_color=TEXT), 'field.start_number').grid(row=3, column=0, sticky='w')
+    start_number_entry = entry(form, textvariable=start_number, width=80)
     start_number_entry.grid(row=3, column=1, sticky='w', padx=8)
     localized(
-        ttk.Checkbutton(form, variable=append_remaining), 'Добавлять невыбранные файлы в конец',
+        ctk.CTkCheckBox(
+            form, variable=append_remaining, onvalue=True, offvalue=False,
+            font=FONT, text_color=TEXT, fg_color=ACCENT, hover_color=HOVER,
+            border_color=BORDER, checkmark_color=WHITE, checkbox_width=20, checkbox_height=20,
+        ), 'option.append_remaining',
     ).grid(row=4, column=1, columnspan=2, sticky='w', padx=8, pady=(12, 0))
-    localized(ttk.Button(form, style='Accent.TButton', command=submit), 'Переименовать').grid(
+    localized(button(form, primary=True, command=submit), 'button.rename').grid(
         row=5, column=1, columnspan=2, sticky='e', pady=(18, 8)
     )
-    ttk.Label(form, textvariable=status, style='Status.TLabel').grid(
+    ctk.CTkLabel(form, textvariable=status, font=FONT, text_color=MUTED).grid(
         row=6, column=0, columnspan=3, sticky='w'
     )
     if root.tk.call('tk', 'windowingsystem') == 'win32':
-        for entry in (path_entry, name_entry, start_number_entry):
-            entry.bind('<Control-KeyPress>', handle_clipboard_shortcut)
+        for field in (path_entry, name_entry, start_number_entry):
+            field.bind('<Control-KeyPress>', handle_clipboard_shortcut)
     path_entry.focus_set()
     root.mainloop()

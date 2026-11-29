@@ -27,8 +27,11 @@ try {
         '--name', 'RenameFilesInOrder'
         '--specpath', 'build'
         '--collect-all', 'imageio_ffmpeg'
+        '--collect-data', 'customtkinter'
         '--icon', (Join-Path $PSScriptRoot 'assets\rename-icon.ico')
         '--add-data', ((Join-Path $PSScriptRoot 'assets\rename-icon.png') + ':assets')
+        '--add-data', ((Join-Path $PSScriptRoot 'assets\rename-icon.ico') + ':assets')
+        '--add-data', ((Join-Path $PSScriptRoot 'assets\icons') + ':assets/icons')
         'rename_files.py'
     )
     & $venvPython -m PyInstaller @buildArgs

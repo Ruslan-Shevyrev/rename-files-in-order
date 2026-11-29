@@ -3,7 +3,10 @@ import tkinter as tk
 from concurrent.futures import ThreadPoolExecutor
 from tkinter import ttk
 
+import customtkinter as ctk
+
 from renamer import file_suffix, natural_key
+from ui_theme import ACCENT, ACCENT_HOVER, BORDER, FONT, HEADING_FONT, HOVER, MUTED, PANEL, PANEL_STYLE, SELECTION, TEXT, WHITE, active_color
 
 try:
     from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageTk
@@ -31,7 +34,7 @@ def read_media_frame(entry, size):
         return None
 
 
-class FolderPreview(ttk.Frame):
+class FolderPreview(ctk.CTkFrame):
     THUMBNAIL_SIZE = 72
     IMAGE_SUFFIXES = {'.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp', '.tif', '.tiff'}
     JPEG_SUFFIXES = {'.jpg', '.jpeg', '.jpe', '.jfif'}
@@ -41,7 +44,9 @@ class FolderPreview(ttk.Frame):
     }
 
     def __init__(self, parent, navigate, translate):
-        super().__init__(parent, padding=12, style='Panel.TFrame')
+        super().__init__(parent, **PANEL_STYLE)
+        body = ctk.CTkFrame(self, fg_color='transparent')
+        body.pack(expand=True, fill='both', padx=12, pady=12)
         self.navigate = navigate
         self.translate = translate
         self.folder = None
@@ -58,33 +63,32 @@ class FolderPreview(ttk.Frame):
         self.pending_frame = None
         self.sort_field = tk.StringVar(master=self, value='name')
         self.sort_descending = tk.BooleanVar(master=self, value=False)
-        self.columnconfigure(0, weight=1)
-        self.rowconfigure(1, weight=1)
+        body.columnconfigure(0, weight=1)
+        body.rowconfigure(1, weight=1)
 
-        self.heading = ttk.Label(self, style='Heading.TLabel')
+        self.heading = ctk.CTkLabel(body, font=HEADING_FONT, text_color=TEXT)
         self.heading.grid(
             row=0, column=0, sticky='w', pady=(0, 10),
         )
-        self.up_icon = self.make_up_icon()
         self.up_button = ttk.Button(
-            self, image=self.up_icon,
+            body,
             command=self.go_up, state='disabled',
         )
         self.up_button.grid(row=0, column=1, sticky='e', padx=(8, 4), pady=(0, 8))
-        sort_button = self.sort_button = ttk.Menubutton(self)
+        sort_button = self.sort_button = ttk.Menubutton(body)
         sort_button.grid(row=0, column=2, sticky='e', pady=(0, 8))
         sort_menu = self.sort_menu = tk.Menu(sort_button, tearoff=False)
         self.sort_labels = {}
         sort_button.configure(menu=sort_menu)
         for label, field in (
-            ('Имя', 'name'), ('Дата изменения', 'modified'), ('Тип', 'type'), ('Размер', 'size')
+            ('field.name', 'name'), ('sort.modified', 'modified'), ('sort.type', 'type'), ('sort.size', 'size')
         ):
             sort_menu.add_radiobutton(
                 label=label, value=field, variable=self.sort_field, command=self.sort_rows,
             )
             self.sort_labels[sort_menu.index('end')] = label
         sort_menu.add_separator()
-        for label, descending in (('По возрастанию', False), ('По убыванию', True)):
+        for label, descending in (('sort.ascending', False), ('sort.descending', True)):
             sort_menu.add_radiobutton(
                 label=label, value=descending, variable=self.sort_descending, command=self.sort_rows,
             )
@@ -98,13 +102,14 @@ class FolderPreview(ttk.Frame):
             ]}),
         ])
         self.tree = ttk.Treeview(
-            self, show='tree', columns=('filename',), selectmode='none', style='FolderPreview.Treeview',
+            body, show='tree', columns=('filename',), selectmode='none', style='FolderPreview.Treeview',
         )
         self.tree.column('#0', width=self.THUMBNAIL_SIZE + 42, stretch=False)
         self.tree.column('filename', minwidth=80)
-        self.tree.tag_configure('chosen', background='#322456', foreground='#ffffff')
         self.tree.grid(row=1, column=0, columnspan=3, sticky='nsew')
-        scrollbar = ttk.Scrollbar(self, orient='vertical', command=self.tree.yview)
+        scrollbar = ctk.CTkScrollbar(
+            body, orientation='vertical', command=self.tree.yview, button_color=BORDER, button_hover_color=HOVER,
+        )
         scrollbar.grid(row=1, column=3, sticky='ns')
         self.tree.configure(yscrollcommand=scrollbar.set)
         self.context_menu = tk.Menu(self.tree, tearoff=False)
@@ -115,19 +120,37 @@ class FolderPreview(ttk.Frame):
         self.tree.bind('<ButtonRelease-1>', self.toggle_clicked_file)
         self.tree.bind('<Return>', self.open_selected_folder)
         self.tree.bind('<space>', lambda _event: self.toggle_file(self.tree.focus()))
-        self.status = ttk.Label(self, justify='left', style='Status.TLabel')
+        self.status = ctk.CTkLabel(body, justify='left', font=FONT, text_color=MUTED)
         self.status.grid(row=2, column=0, columnspan=4, sticky='ew', pady=(8, 0))
+        self.update_language()
+        self.update_theme()
+
+    def update_theme(self):
+        selection = active_color(SELECTION)
+        self.tree.tag_configure(
+            'chosen', background=active_color(('#dbeafe', SELECTION[1])),
+            foreground=active_color(('#19365c', WHITE)),
+        )
+        for menu in (self.sort_menu, self.context_menu):
+            menu.configure(background=active_color(PANEL), foreground=active_color(TEXT),
+                           activebackground=selection, activeforeground=WHITE)
         self.folder_icon = self.make_icon(folder=True)
         self.file_icon = self.make_icon(folder=False)
-        self.update_language()
+        self.up_icon = self.make_up_icon()
+        self.up_button.configure(image=self.up_icon)
+        for row in self.folders:
+            self.tree.item(row, image=self.folder_icon)
+        for row in self.entries:
+            if row not in self.folders and (row in self.selected_rows or row not in self.images):
+                self.update_file_row(row)
 
     def update_language(self):
-        self.heading.configure(text=self.translate('Содержимое папки'))
-        self.up_button.configure(text=self.translate('Родительская папка'))
-        self.sort_button.configure(text=self.translate('Сортировка'))
+        self.heading.configure(text=self.translate('heading.folder_contents'))
+        self.up_button.configure(text=self.translate('button.parent_folder'))
+        self.sort_button.configure(text=self.translate('menu.sort'))
         for index, label in self.sort_labels.items():
             self.sort_menu.entryconfigure(index, label=self.translate(label))
-        self.context_menu.entryconfigure(0, label=self.translate('Скопировать текущее имя файла'))
+        self.context_menu.entryconfigure(0, label=self.translate('menu.copy_filename'))
         self.update_status()
 
     def update_status(self):
@@ -138,19 +161,19 @@ class FolderPreview(ttk.Frame):
     def make_icon(self, folder):
         icon = tk.PhotoImage(master=self, width=44, height=44)
         if folder:
-            icon.put('#a184fa', to=(6, 11, 20, 18))
-            icon.put('#9164ef', to=(6, 15, 38, 34))
+            icon.put(active_color(ACCENT_HOVER), to=(6, 11, 20, 18))
+            icon.put(active_color(ACCENT), to=(6, 15, 38, 34))
         else:
-            icon.put('#8773bc', to=(11, 6, 33, 38))
-            icon.put('#352b54', to=(12, 7, 32, 37))
+            icon.put(active_color(('#658dbc', '#8773bc')), to=(11, 6, 33, 38))
+            icon.put(active_color(('#e5f0ff', '#352b54')), to=(12, 7, 32, 37))
             for y in (16, 21, 26):
-                icon.put('#b7a4ee', to=(16, y, 28, y + 1))
+                icon.put(active_color(('#315a9c', '#b7a4ee')), to=(16, y, 28, y + 1))
         return icon
 
     def make_up_icon(self):
         icon = tk.PhotoImage(master=self, width=22, height=20)
-        icon.put('#a184fa', to=(2, 4, 10, 10))
-        icon.put('#9164ef', to=(2, 7, 20, 17))
+        icon.put(active_color(ACCENT_HOVER), to=(2, 4, 10, 10))
+        icon.put(active_color(ACCENT), to=(2, 7, 20, 17))
         icon.put('#ffffff', to=(10, 9, 12, 15))
         for offset in range(4):
             icon.put('#ffffff', to=(10 - offset, 7 + offset, 12 + offset, 8 + offset))
@@ -169,7 +192,7 @@ class FolderPreview(ttk.Frame):
         self.up_button.state(['disabled'])
         self.folder_values = {}
         if folder is None:
-            self.folder_messages = ['Выберите папку или введите путь.']
+            self.folder_messages = ['status.choose_folder']
             self.update_status()
             return
         self.list_folder(folder)
@@ -191,7 +214,7 @@ class FolderPreview(ttk.Frame):
         try:
             entries = [(entry, entry.is_dir()) for entry in folder.iterdir()]
         except (OSError, ValueError):
-            self.folder_messages = ['Не удалось открыть папку. Проверьте путь.']
+            self.folder_messages = ['status.folder_unavailable']
             self.update_status()
             return
 
@@ -219,13 +242,13 @@ class FolderPreview(ttk.Frame):
                     thumbnails.append((row, entry))
                 else:
                     missing_decoder = True
-        self.folder_messages = ['Объектов: {count}' if entries else 'Папка пуста.']
+        self.folder_messages = ['status.item_count' if entries else 'status.empty_folder']
         self.folder_values = {'count': len(entries)}
         if missing_decoder:
-            self.folder_messages.append('В запущенном Python отсутствует декодер миниатюр.')
+            self.folder_messages.append('status.missing_decoder')
         self.thumbnail_count = len(thumbnails)
         if thumbnails:
-            self.folder_messages.append('Загрузка миниатюр…')
+            self.folder_messages.append('status.loading_thumbnails')
         self.update_status()
         self.sort_rows()
         thumbnails.sort(key=lambda item: item[1].suffix.lower() in self.VIDEO_SUFFIXES)
@@ -261,7 +284,7 @@ class FolderPreview(ttk.Frame):
             if item is None:
                 self.thumbnail_job = None
                 if self.thumbnail_count:
-                    self.folder_messages[-1] = 'Миниатюр загружено: {loaded} из {total}'
+                    self.folder_messages[-1] = 'status.thumbnails_loaded'
                     self.folder_values.update(loaded=len(self.images), total=self.thumbnail_count)
                     self.update_status()
                 return
@@ -310,7 +333,7 @@ class FolderPreview(ttk.Frame):
         diameter = 32
         badge = Image.new('RGBA', (diameter * 2, diameter * 2))
         draw = ImageDraw.Draw(badge)
-        draw.ellipse((1, 1, 62, 62), fill='#8050ff', outline='#c9afff', width=3)
+        draw.ellipse((1, 1, 62, 62), fill=active_color(ACCENT), outline=active_color(('#a8c8f4', '#d4baff')), width=3)
         label = str(number)
         font = ImageFont.load_default(size=min(30, 84 // len(label)))
         draw.text((32, 32), label, font=font, fill='white', anchor='mm', stroke_width=1)

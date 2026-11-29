@@ -6,7 +6,7 @@
 
 ## Скачать и запустить
 
-Скачайте архив `RenameFilesInOrder-<версия>-windows-x64.zip` со страницы [Releases](https://github.com/Ruslan-Shevyrev/rename-files-in-order/releases), распакуйте его целиком и откройте `RenameFilesInOrder.exe`. Устанавливать Python для запуска готовой версии не нужно.
+Скачайте архив `RenameFilesInOrder-{VERSION}-windows-x64.zip` со страницы [Releases](https://github.com/Ruslan-Shevyrev/rename-files-in-order/releases), распакуйте его целиком и откройте `RenameFilesInOrder.exe`. Устанавливать Python для запуска готовой версии не нужно.
 
 ## Как пользоваться
 
@@ -44,4 +44,11 @@ python -m venv .venv
 .\build.ps1 -Zip -Version v{VERSION}
 ```
 
-Архив появится в `dist\RenameFilesInOrder-v{VERSION}-windows-x64.zip`. При отправке нового тега вида `v{VERSION}` GitHub Actions запускает ту же сборку и прикрепляет ZIP к релизу.
+Архив появится в `dist\RenameFilesInOrder-v{VERSION}-windows-x64.zip`.
+
+<table>
+	<tr>
+		<td valign="center" width="49%"><img src="https://github.com/Ruslan-Shevyrev/Ruslan-Shevyrev/blob/main/logoRS/logo_mini.gif" title="logo"></td>
+		<td valign="center" width="49%"><img src="https://github.com/Ruslan-Shevyrev/Ruslan-Shevyrev/blob/main/logoRS/logoRS_FULL.png" title="RuslanShevyrev"></td>
+	</tr>
+</table>

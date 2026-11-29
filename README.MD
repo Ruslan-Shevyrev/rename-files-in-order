@@ -6,7 +6,7 @@ A desktop utility for batch renaming files. Number files in the order you click 
 
 ## Download and run
 
-Download `RenameFilesInOrder-<version>-windows-x64.zip` from [Releases](https://github.com/Ruslan-Shevyrev/rename-files-in-order/releases), extract the entire archive, and open `RenameFilesInOrder.exe`. The packaged app runs without a separate Python installation.
+Download `RenameFilesInOrder-{VERSION}-windows-x64.zip` from [Releases](https://github.com/Ruslan-Shevyrev/rename-files-in-order/releases), extract the entire archive, and open `RenameFilesInOrder.exe`. The packaged app runs without a separate Python installation.
 
 ## How to use
 
@@ -46,7 +46,7 @@ To also create a ZIP for distribution, run the following command.
 .\build.ps1 -Zip -Version v{VERSION}
 ```
 
-The archive is saved as `dist\RenameFilesInOrder-v{VERSION}-windows-x64.zip`. When you push a new version tag such as `{VERSION}`, GitHub Actions runs the same build and attaches the ZIP to the release.
+The archive is saved as `dist\RenameFilesInOrder-v{VERSION}-windows-x64.zip`.
 
 <table>
 	<tr>
