@@ -5,13 +5,13 @@ import tkinter as tk
 from concurrent.futures import ThreadPoolExecutor
 from ctypes import wintypes
 from datetime import datetime
-from tkinter import messagebox, ttk
+from tkinter import font as tkfont, messagebox, ttk
 
 import customtkinter as ctk
 
-from media_dates import read_photo_dates, read_video_dates
-from renamer import file_suffix, natural_key
-from ui_theme import ACCENT, ACCENT_HOVER, BORDER, FONT, HEADING_FONT, HOVER, MUTED, PANEL, PANEL_STYLE, SELECTION, TEXT, WHITE, active_color, add_tooltip
+from ..media_dates import read_photo_dates, read_video_dates
+from ..renamer import file_suffix, natural_key
+from .ui_theme import ACCENT, ACCENT_HOVER, BORDER, FONT, HEADING_FONT, HOVER, MUTED, PANEL, PANEL_STYLE, SELECTION, TEXT, WHITE, active_color, add_tooltip
 
 try:
     from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageTk
@@ -74,6 +74,7 @@ class FolderPreview(ctk.CTkFrame):
         self.pending_dates = None
         self.sort_field = tk.StringVar(master=self, value='name')
         self.sort_descending = tk.BooleanVar(master=self, value=False)
+        self.column_drag = None
         body.columnconfigure(0, weight=1)
         body.rowconfigure(1, weight=1)
 
@@ -118,17 +119,34 @@ class FolderPreview(ctk.CTkFrame):
                 ('Treeitem.text', {'side': 'left', 'sticky': 'w'}),
             ]}),
         ])
+        table = ctk.CTkFrame(body, fg_color='transparent')
+        table.grid(row=1, column=0, columnspan=4, sticky='nsew')
+        table.columnconfigure(1, weight=1)
+        table.rowconfigure(0, weight=1)
+
+        self.number_font = tkfont.Font(self, family='Segoe UI', size=12, weight='bold')
+        self.number_tree = ttk.Treeview(
+            table, show='headings', columns=('number',), selectmode='none',
+            style='FolderPreview.Treeview',
+        )
+        self.number_tree.heading('number', text='№', anchor='center')
+        self.number_tree.column('number', anchor='center', stretch=False)
+        self.number_tree.tag_configure('number', font=self.number_font)
+        self.resize_number_column(0)
+        self.number_tree.grid(row=0, column=0, sticky='ns')
+
         self.tree = ttk.Treeview(
-            body, show='tree headings', columns=('filename', *self.DATE_COLUMNS),
+            table, show='tree headings', columns=('filename', *self.DATE_COLUMNS),
+            displaycolumns=('filename', *self.DATE_COLUMNS),
             selectmode='none', style='FolderPreview.Treeview',
         )
-        self.tree.column('#0', width=self.THUMBNAIL_SIZE + 42, stretch=False)
+        self.tree.column('#0', width=self.THUMBNAIL_SIZE + 42, minwidth=self.THUMBNAIL_SIZE + 42, stretch=False)
         self.tree.column('filename', width=230, minwidth=80, stretch=False)
         self.tree.heading('filename', command=lambda: self.sort_by('name'))
         for field in self.DATE_COLUMNS:
             self.tree.column(field, width=174, minwidth=110, stretch=False)
             self.tree.heading(field, command=lambda field=field: self.sort_by(field))
-        self.tree.grid(row=1, column=0, columnspan=4, sticky='nsew')
+        self.tree.grid(row=0, column=1, sticky='nsew')
         scrollbar = ctk.CTkScrollbar(
             body, orientation='vertical', command=self.tree.yview, button_color=BORDER, button_hover_color=HOVER,
         )
@@ -137,7 +155,17 @@ class FolderPreview(ctk.CTkFrame):
             body, orientation='horizontal', command=self.tree.xview, button_color=BORDER, button_hover_color=HOVER,
         )
         horizontal.grid(row=2, column=0, columnspan=4, sticky='ew')
-        self.tree.configure(yscrollcommand=scrollbar.set, xscrollcommand=horizontal.set)
+        def scroll_rows(first, last):
+            scrollbar.set(first, last)
+            self.number_tree.yview_moveto(first)
+
+        self.tree.configure(yscrollcommand=scroll_rows, xscrollcommand=horizontal.set)
+        self.number_tree.bind('<ButtonRelease-1>', self.select_numbered_row)
+        self.number_tree.bind('<Double-1>', self.open_numbered_folder)
+        self.number_tree.bind('<Button-3>', self.open_file_menu)
+        self.number_tree.bind('<MouseWheel>', self.scroll_from_numbers)
+        self.number_tree.bind('<Button-4>', self.scroll_from_numbers)
+        self.number_tree.bind('<Button-5>', self.scroll_from_numbers)
         self.context_menu = tk.Menu(self.tree, tearoff=False)
         self.context_file = None
         self.context_menu.add_command(command=self.copy_file_name)
@@ -145,7 +173,9 @@ class FolderPreview(ctk.CTkFrame):
             self.context_menu.add_command(command=self.show_file_properties)
         self.tree.bind('<Button-3>', self.open_file_menu)
         self.tree.bind('<Double-1>', self.open_clicked_folder)
-        self.tree.bind('<ButtonRelease-1>', self.select_clicked_row)
+        self.tree.bind('<ButtonPress-1>', self.begin_column_drag)
+        self.tree.bind('<B1-Motion>', self.move_column_drag)
+        self.tree.bind('<ButtonRelease-1>', self.release_tree_click)
         self.tree.bind('<Return>', self.open_selected_folder)
         self.tree.bind('<space>', lambda _event: self.select_row(self.tree.focus()))
         self.status = ctk.CTkLabel(body, justify='left', font=FONT, text_color=MUTED)
@@ -155,10 +185,9 @@ class FolderPreview(ctk.CTkFrame):
 
     def update_theme(self):
         selection = active_color(SELECTION)
-        self.tree.tag_configure(
-            'chosen', background=active_color(('#dbeafe', SELECTION[1])),
-            foreground=active_color(('#19365c', WHITE)),
-        )
+        for tree in (self.tree, self.number_tree):
+            tree.tag_configure('chosen', background=active_color(('#dbeafe', SELECTION[1])),
+                               foreground=active_color(('#19365c', WHITE)))
         for menu in (self.sort_menu, self.context_menu):
             menu.configure(background=active_color(PANEL), foreground=active_color(TEXT),
                            activebackground=selection, activeforeground=WHITE)
@@ -231,6 +260,8 @@ class FolderPreview(ctk.CTkFrame):
         self.dates.clear()
         self.tree.xview_moveto(0)
         self.tree.delete(*self.tree.get_children())
+        self.number_tree.delete(*self.number_tree.get_children())
+        self.resize_number_column(0)
         self.images.clear()
         self.selection_images.clear()
         self.thumbnail_count = 0
@@ -290,6 +321,7 @@ class FolderPreview(ctk.CTkFrame):
             icon = self.folder_icon if is_folder else self.file_icon
             row = self.tree.insert('', 'end', values=(entry.name,), image=icon)
             self.entries[row] = entry
+            self.number_tree.insert('', 'end', iid=row, tags=('number',))
             try:
                 info = entry.stat()
             except OSError:
@@ -327,6 +359,7 @@ class FolderPreview(ctk.CTkFrame):
         if thumbnails:
             self.folder_messages.append('status.loading_thumbnails')
         self.update_status()
+        self.resize_number_column(len(entries) - len(self.folders))
         self.sort_rows()
         thumbnails.sort(key=lambda item: item[1].suffix.lower() in self.VIDEO_SUFFIXES)
         self.load_thumbnails(iter(thumbnails))
@@ -394,6 +427,10 @@ class FolderPreview(ctk.CTkFrame):
             rows.sort(key=sort_value, reverse=descending)
         rows.sort(key=lambda row: row not in self.folders)
         self.tree.set_children('', *rows)
+        self.number_tree.set_children('', *rows)
+        for index, row in enumerate(rows[len(self.folders):], start=1):
+            self.number_tree.set(row, 'number', index)
+        self.number_tree.yview_moveto(self.tree.yview()[0])
 
     def load_thumbnails(self, thumbnails):
         for _ in range(8):
@@ -438,13 +475,14 @@ class FolderPreview(ctk.CTkFrame):
     def update_file_row(self, row):
         thumbnail = self.images.get(row, self.file_icon)
         number = self.selected_rows.get(row)
+        self.highlight_row(row, number is not None)
         if number is None:
-            self.tree.item(row, image=thumbnail, text='', tags=())
+            self.tree.item(row, image=thumbnail, text='')
             self.selection_images.pop(row, None)
             return
         if ImageDraw is None:
-            label = chr(0x245F + number) if number <= 20 else str(number)
-            self.tree.item(row, image=thumbnail, text=label, tags=('chosen',))
+            label = chr(0x245F + number) if number <= 20 else f'({number})'
+            self.tree.item(row, image=thumbnail, text=label)
             return
 
         diameter = 32
@@ -465,7 +503,7 @@ class FolderPreview(ctk.CTkFrame):
             diameter + 6 + (size - thumbnail.width()) // 2, (size - thumbnail.height()) // 2,
         )
         self.selection_images[row] = combined
-        self.tree.item(row, image=combined, text='', tags=('chosen',))
+        self.tree.item(row, image=combined, text='')
 
     def read_thumbnail(self, entry):
         try:
@@ -536,15 +574,80 @@ class FolderPreview(ctk.CTkFrame):
     def selected_files(self):
         return tuple(self.entries[row] for row in self.selected_rows)
 
-    def select_clicked_row(self, event):
-        self.select_row(self.tree.identify_row(event.y))
+    def heading_field(self, event):
+        if self.tree.identify_region(event.x, event.y) not in ('heading', 'separator'):
+            return None
+        column = self.tree.identify_column(event.x)
+        return self.tree.column(column, 'id') if column and column != '#0' else None
+
+    def begin_column_drag(self, event):
+        if self.tree.identify_region(event.x, event.y) == 'heading':
+            field = self.heading_field(event)
+            if field is not None:
+                self.column_drag = (field, event.x_root)
+                return 'break'
+
+    def move_column_drag(self, event):
+        if self.column_drag is not None:
+            _, start = self.column_drag
+            if abs(event.x_root - start) >= 6:
+                self.tree.configure(cursor='fleur')
+            return 'break'
+
+    def release_tree_click(self, event):
+        if self.column_drag is None:
+            self.select_row(self.tree.identify_row(event.y))
+            return
+
+        field, start = self.column_drag
+        self.column_drag = None
+        self.tree.configure(cursor='')
+        target = self.heading_field(event)
+        if target is None:
+            return 'break'
+        if abs(event.x_root - start) < 6:
+            if target == field:
+                self.sort_by('name' if field == 'filename' else field)
+        elif target != field:
+            columns = list(self.tree['displaycolumns'])
+            index = columns.index(target)
+            columns.remove(field)
+            columns.insert(index, field)
+            self.tree.configure(displaycolumns=columns)
+        return 'break'
+
+    def resize_number_column(self, file_count):
+        digits = '9' * len(str(file_count))
+        width = max(self.number_font.measure(digits), self.number_font.measure('№')) + 14
+        self.number_tree.column('number', width=width, minwidth=width - 8)
+
+    def scroll_from_numbers(self, event):
+        if event.num in (4, 5):
+            self.tree.event_generate(f'<Button-{event.num}>')
+        else:
+            self.tree.event_generate('<MouseWheel>', delta=event.delta)
+        return 'break'
+
+    def select_numbered_row(self, event):
+        row = self.number_tree.identify_row(event.y)
+        if row:
+            self.tree.focus_set()
+            self.select_row(row)
+
+    def open_numbered_folder(self, event):
+        self.open_folder(self.number_tree.identify_row(event.y))
+
+    def highlight_row(self, row, selected):
+        tags = ('chosen',) if selected else ()
+        self.tree.item(row, tags=tags)
+        self.number_tree.item(row, tags=('number', *tags))
 
     def highlight_folder(self, row=None):
         if self.highlighted_folder is not None:
-            self.tree.item(self.highlighted_folder, tags=())
+            self.highlight_row(self.highlighted_folder, False)
         self.highlighted_folder = row
         if row is not None:
-            self.tree.item(row, tags=('chosen',))
+            self.highlight_row(row, True)
 
     def select_row(self, row):
         if row in self.folders:
@@ -566,6 +669,8 @@ class FolderPreview(ctk.CTkFrame):
                 self.update_file_row(selected_row)
 
     def open_clicked_folder(self, event):
+        if self.tree.identify_region(event.x, event.y) == 'heading':
+            return self.begin_column_drag(event)
         self.open_folder(self.tree.identify_row(event.y))
 
     def open_selected_folder(self, _event):

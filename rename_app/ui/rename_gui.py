@@ -5,11 +5,12 @@ from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
 
-from chevron_option_menu import ChevronOptionMenu
-from folder_preview import FolderPreview
-from localization import DEFAULT_LANGUAGE, LANGUAGES, translate
-from renamer import rename_files
-from ui_theme import (
+from .. import ASSETS_DIR
+from .chevron_option_menu import ChevronOptionMenu
+from .folder_preview import FolderPreview
+from ..localization import DEFAULT_LANGUAGE, LANGUAGES, translate
+from ..renamer import rename_files
+from .ui_theme import (
     ACCENT, BACKGROUND, BORDER, FIELD, FONT, HEADING_FONT, HOVER, MUTED, PANEL_STYLE,
     TEXT, WHITE, active_color, button, configure_native_widgets, entry,
 )
@@ -32,11 +33,10 @@ def run():
     root = ctk.CTk(fg_color=BACKGROUND)
     configure_native_widgets(root)
     root.title('Rename in Order')
-    assets = Path(__file__).resolve().parent / 'assets'
     if root.tk.call('tk', 'windowingsystem') == 'win32':
-        root.iconbitmap(str(assets / 'rename-icon.ico'))
+        root.iconbitmap(str(ASSETS_DIR / 'rename-icon.ico'))
     else:
-        root.iconphoto(True, tk.PhotoImage(master=root, file=str(assets / 'rename-icon.png')))
+        root.iconphoto(True, tk.PhotoImage(master=root, file=str(ASSETS_DIR / 'rename-icon.png')))
     root.geometry('1080x560')
     root.minsize(760, 360)
     root.columnconfigure(0, weight=1)
@@ -50,8 +50,8 @@ def run():
     form = ctk.CTkFrame(form_panel, fg_color='transparent')
     form.pack(fill='both', expand=True, padx=20, pady=20)
     form.columnconfigure(1, weight=1)
-    launch_file = sys.executable if getattr(sys, 'frozen', False) else __file__
-    path = tk.StringVar(value=str(Path(launch_file).resolve().parent))
+    initial_folder = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else ASSETS_DIR.parent
+    path = tk.StringVar(value=str(initial_folder))
     name = tk.StringVar()
     start_number = tk.StringVar(value='1')
     append_remaining = tk.BooleanVar(value=False)

@@ -1,6 +1,6 @@
 """Look up interface messages by key, with Russian as the fallback."""
 
-from translations import CATALOGS, DEFAULT_LANGUAGE, LANGUAGES
+from .translations import CATALOGS, DEFAULT_LANGUAGE, LANGUAGES
 
 
 def translate(language, key, **values):

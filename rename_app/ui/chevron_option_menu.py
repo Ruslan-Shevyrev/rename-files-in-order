@@ -1,7 +1,8 @@
 import tkinter as tk
-from pathlib import Path
 
 from customtkinter import CTkOptionMenu
+
+from .. import ASSETS_DIR
 
 
 class ChevronOptionMenu(CTkOptionMenu):
@@ -19,7 +20,7 @@ class ChevronOptionMenu(CTkOptionMenu):
         size = 24 if self._apply_widget_scaling(16) >= 20 else 16
         key = (variant, size)
         if key not in self._chevron_images:
-            path = Path(__file__).resolve().parent / 'assets' / 'icons' / f'chevron-{variant}-{size}.png'
+            path = ASSETS_DIR / 'icons' / f'chevron-{variant}-{size}.png'
             self._chevron_images[key] = tk.PhotoImage(master=self._canvas, file=str(path))
 
         x = round(self._apply_widget_scaling(self._current_width - self._current_height / 2))

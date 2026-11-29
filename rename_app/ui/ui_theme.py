@@ -18,6 +18,9 @@ ACCENT_HOVER = ('#264a82', '#895dff')
 HOVER = ('#e6e9f7', '#353d55')
 TABLE = ('#ffffff', '#1c1e28')
 TABLE_BORDER = ('#cbd3e3', '#404250')
+TABLE_HEADING = ('#e8ecf6', '#272935')
+TABLE_HEADING_HOVER = ('#dde2f2', '#343052')
+TABLE_HEADING_PRESSED = ('#cfd6ed', '#4a347a')
 SELECTION = ('#5e2cb8', '#513ca0')
 WHITE = '#ffffff'
 FONT = ('Segoe UI', 13)
@@ -44,6 +47,14 @@ def configure_native_widgets(root):
                   foreground=[('disabled', disabled)])
     style.configure('FolderPreview.Treeview', background=table, fieldbackground=table,
                     foreground=text, bordercolor=table_border, lightcolor=table, darkcolor=table)
+
+    heading = active_color(TABLE_HEADING)
+    heading_states = [('pressed', active_color(TABLE_HEADING_PRESSED)),
+                      ('active', active_color(TABLE_HEADING_HOVER))]
+    style.configure('Treeview.Heading', background=heading, foreground=text,
+                    bordercolor=table_border, lightcolor=heading, darkcolor=heading)
+    style.map('Treeview.Heading', background=heading_states, lightcolor=heading_states,
+              darkcolor=heading_states, foreground=[('pressed', text), ('active', text)])
 
 
 def button(parent, *, primary=False, **options):

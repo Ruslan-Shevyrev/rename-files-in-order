@@ -1,4 +1,4 @@
-from rename_gui import run
+from rename_app.ui.rename_gui import run
 
 
 if __name__ == '__main__':

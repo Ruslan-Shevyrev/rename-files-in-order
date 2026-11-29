@@ -2,7 +2,7 @@ import re
 from pathlib import Path
 from tempfile import mkdtemp
 
-from localization import DEFAULT_LANGUAGE, translate
+from .localization import DEFAULT_LANGUAGE, translate
 
 
 def natural_key(s):
