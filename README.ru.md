@@ -8,6 +8,8 @@
 
 Скачайте архив `RenameFilesInOrder-{VERSION}-windows-x64.zip` со страницы [Releases](https://github.com/Ruslan-Shevyrev/rename-files-in-order/releases), распакуйте его целиком и откройте `RenameFilesInOrder.exe`. Устанавливать Python для запуска готовой версии не нужно.
 
+Для Linux x86-64 скачайте `RenameFilesInOrder-{VERSION}-linux-x86_64.tar.gz` из того же релиза. Распакуйте архив и запустите `./RenameFilesInOrder/RenameFilesInOrder` из папки распаковки.
+
 ## Как пользоваться
 
 1. Выберите папку через **«Обзор…»** или введите путь вручную. Слева появится список файлов с миниатюрами фотографий и видео.
@@ -45,6 +47,17 @@ python -m venv .venv
 ```
 
 Архив появится в `dist\RenameFilesInOrder-v{VERSION}-windows-x64.zip`.
+
+## Сборка для Linux x86-64
+
+На Linux нужны Python 3.13 или новее с Tkinter и Bash. Скрипт использует отдельное окружение `.venv-linux`.
+
+```bash
+bash ./build.sh v1.0.0
+./dist/linux/RenameFilesInOrder/RenameFilesInOrder
+```
+
+Чтобы указать конкретный Python при создании окружения, запустите `RENAME_BUILD_PYTHON=python3.13 bash ./build.sh v1.0.0`. Архив сохраняется в `dist/RenameFilesInOrder-v1.0.0-linux-x86_64.tar.gz`. GitHub Actions собирает Linux-версию на Ubuntu 22.04 и прикрепляет архивы для Windows и Linux к одному релизу.
 
 <table>
 	<tr>

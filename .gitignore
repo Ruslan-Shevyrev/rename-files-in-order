@@ -1,6 +1,7 @@
 /.idea/
 /.vscode/
 /.venv/
+/.venv-linux/
 __pycache__/
 *.py[cod]
 /build/

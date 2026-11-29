@@ -8,6 +8,8 @@ A desktop utility for batch renaming files. Number files in the order you click 
 
 Download `RenameFilesInOrder-{VERSION}-windows-x64.zip` from [Releases](https://github.com/Ruslan-Shevyrev/rename-files-in-order/releases), extract the entire archive, and open `RenameFilesInOrder.exe`. The packaged app runs without a separate Python installation.
 
+For Linux x86-64, download `RenameFilesInOrder-{VERSION}-linux-x86_64.tar.gz` from the same release. Extract it and run `./RenameFilesInOrder/RenameFilesInOrder` from the extraction directory.
+
 ## How to use
 
 Select **English** from the language menu at the top of the right panel.
@@ -47,6 +49,17 @@ To also create a ZIP for distribution, run the following command.
 ```
 
 The archive is saved as `dist\RenameFilesInOrder-v{VERSION}-windows-x64.zip`.
+
+## Build for Linux x86-64
+
+On Linux, use Python 3.13 or newer with Tkinter and Bash. The script uses a separate `.venv-linux` environment.
+
+```bash
+bash ./build.sh v1.0.0
+./dist/linux/RenameFilesInOrder/RenameFilesInOrder
+```
+
+To use a specific Python executable, run `RENAME_BUILD_PYTHON=python3.13 bash ./build.sh v1.0.0` when creating the environment. The archive is saved as `dist/RenameFilesInOrder-v1.0.0-linux-x86_64.tar.gz`. GitHub Actions builds on Ubuntu 22.04 and attaches both Windows and Linux archives to the same release.
 
 <table>
 	<tr>
