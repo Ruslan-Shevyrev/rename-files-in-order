@@ -1,10 +1,15 @@
+import ctypes
+import os
 import subprocess
 import tkinter as tk
 from concurrent.futures import ThreadPoolExecutor
-from tkinter import ttk
+from ctypes import wintypes
+from datetime import datetime
+from tkinter import messagebox, ttk
 
 import customtkinter as ctk
 
+from media_dates import read_photo_dates, read_video_dates
 from renamer import file_suffix, natural_key
 from ui_theme import ACCENT, ACCENT_HOVER, BORDER, FONT, HEADING_FONT, HOVER, MUTED, PANEL, PANEL_STYLE, SELECTION, TEXT, WHITE, active_color
 
@@ -36,6 +41,7 @@ def read_media_frame(entry, size):
 
 class FolderPreview(ctk.CTkFrame):
     THUMBNAIL_SIZE = 72
+    DATE_COLUMNS = ('created', 'modified', 'taken', 'media_created')
     IMAGE_SUFFIXES = {'.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp', '.tif', '.tiff'}
     JPEG_SUFFIXES = {'.jpg', '.jpeg', '.jpe', '.jfif'}
     VIDEO_SUFFIXES = {
@@ -53,6 +59,7 @@ class FolderPreview(ctk.CTkFrame):
         self.folders = {}
         self.entries = {}
         self.selected_rows = {}
+        self.highlighted_folder = None
         self.images = {}
         self.selection_images = {}
         self.thumbnail_job = None
@@ -61,6 +68,10 @@ class FolderPreview(ctk.CTkFrame):
         self.folder_values = {}
         self.frame_worker = ThreadPoolExecutor(max_workers=1)
         self.pending_frame = None
+        self.dates = {}
+        self.date_worker = ThreadPoolExecutor(max_workers=1)
+        self.date_job = None
+        self.pending_dates = None
         self.sort_field = tk.StringVar(master=self, value='name')
         self.sort_descending = tk.BooleanVar(master=self, value=False)
         body.columnconfigure(0, weight=1)
@@ -81,7 +92,8 @@ class FolderPreview(ctk.CTkFrame):
         self.sort_labels = {}
         sort_button.configure(menu=sort_menu)
         for label, field in (
-            ('field.name', 'name'), ('sort.modified', 'modified'), ('sort.type', 'type'), ('sort.size', 'size')
+            ('field.name', 'name'), ('sort.type', 'type'), ('sort.size', 'size'),
+            *((f'sort.{field}', field) for field in self.DATE_COLUMNS),
         ):
             sort_menu.add_radiobutton(
                 label=label, value=field, variable=self.sort_field, command=self.sort_rows,
@@ -102,26 +114,37 @@ class FolderPreview(ctk.CTkFrame):
             ]}),
         ])
         self.tree = ttk.Treeview(
-            body, show='tree', columns=('filename',), selectmode='none', style='FolderPreview.Treeview',
+            body, show='tree headings', columns=('filename', *self.DATE_COLUMNS),
+            selectmode='none', style='FolderPreview.Treeview',
         )
         self.tree.column('#0', width=self.THUMBNAIL_SIZE + 42, stretch=False)
-        self.tree.column('filename', minwidth=80)
+        self.tree.column('filename', width=230, minwidth=80, stretch=False)
+        self.tree.heading('filename', command=lambda: self.sort_by('name'))
+        for field in self.DATE_COLUMNS:
+            self.tree.column(field, width=174, minwidth=110, stretch=False)
+            self.tree.heading(field, command=lambda field=field: self.sort_by(field))
         self.tree.grid(row=1, column=0, columnspan=3, sticky='nsew')
         scrollbar = ctk.CTkScrollbar(
             body, orientation='vertical', command=self.tree.yview, button_color=BORDER, button_hover_color=HOVER,
         )
         scrollbar.grid(row=1, column=3, sticky='ns')
-        self.tree.configure(yscrollcommand=scrollbar.set)
+        horizontal = ctk.CTkScrollbar(
+            body, orientation='horizontal', command=self.tree.xview, button_color=BORDER, button_hover_color=HOVER,
+        )
+        horizontal.grid(row=2, column=0, columnspan=3, sticky='ew')
+        self.tree.configure(yscrollcommand=scrollbar.set, xscrollcommand=horizontal.set)
         self.context_menu = tk.Menu(self.tree, tearoff=False)
         self.context_file = None
         self.context_menu.add_command(command=self.copy_file_name)
+        if os.name == 'nt':
+            self.context_menu.add_command(command=self.show_file_properties)
         self.tree.bind('<Button-3>', self.open_file_menu)
         self.tree.bind('<Double-1>', self.open_clicked_folder)
-        self.tree.bind('<ButtonRelease-1>', self.toggle_clicked_file)
+        self.tree.bind('<ButtonRelease-1>', self.select_clicked_row)
         self.tree.bind('<Return>', self.open_selected_folder)
-        self.tree.bind('<space>', lambda _event: self.toggle_file(self.tree.focus()))
+        self.tree.bind('<space>', lambda _event: self.select_row(self.tree.focus()))
         self.status = ctk.CTkLabel(body, justify='left', font=FONT, text_color=MUTED)
-        self.status.grid(row=2, column=0, columnspan=4, sticky='ew', pady=(8, 0))
+        self.status.grid(row=3, column=0, columnspan=4, sticky='ew', pady=(8, 0))
         self.update_language()
         self.update_theme()
 
@@ -151,6 +174,11 @@ class FolderPreview(ctk.CTkFrame):
         for index, label in self.sort_labels.items():
             self.sort_menu.entryconfigure(index, label=self.translate(label))
         self.context_menu.entryconfigure(0, label=self.translate('menu.copy_filename'))
+        if os.name == 'nt':
+            self.context_menu.entryconfigure(1, label=self.translate('menu.file_properties'))
+        self.tree.heading('filename', text=self.translate('field.name'))
+        for field in self.DATE_COLUMNS:
+            self.tree.heading(field, text=self.translate(f'sort.{field}'))
         self.update_status()
 
     def update_status(self):
@@ -181,6 +209,9 @@ class FolderPreview(ctk.CTkFrame):
 
     def show_folder(self, folder):
         self.cancel_thumbnails()
+        self.cancel_dates()
+        self.dates.clear()
+        self.tree.xview_moveto(0)
         self.tree.delete(*self.tree.get_children())
         self.images.clear()
         self.selection_images.clear()
@@ -188,6 +219,7 @@ class FolderPreview(ctk.CTkFrame):
         self.folders.clear()
         self.entries.clear()
         self.selected_rows.clear()
+        self.highlighted_folder = None
         self.folder = None
         self.up_button.state(['disabled'])
         self.folder_values = {}
@@ -205,8 +237,18 @@ class FolderPreview(ctk.CTkFrame):
             self.pending_frame.cancel()
             self.pending_frame = None
 
+    def cancel_dates(self):
+        if self.date_job is not None:
+            self.after_cancel(self.date_job)
+            self.date_job = None
+        if self.pending_dates is not None:
+            self.pending_dates.cancel()
+            self.pending_dates = None
+
     def destroy(self):
         self.cancel_thumbnails()
+        self.cancel_dates()
+        self.date_worker.shutdown(wait=False, cancel_futures=True)
         self.frame_worker.shutdown(wait=False, cancel_futures=True)
         super().destroy()
 
@@ -222,21 +264,36 @@ class FolderPreview(ctk.CTkFrame):
         if folder.parent != folder:
             self.up_button.state(['!disabled'])
         thumbnails = []
+        media_dates = []
         missing_decoder = False
         for entry, is_folder in entries:
             icon = self.folder_icon if is_folder else self.file_icon
             row = self.tree.insert('', 'end', values=(entry.name,), image=icon)
             self.entries[row] = entry
+            try:
+                info = entry.stat()
+            except OSError:
+                self.dates[row] = {}
+            else:
+                self.dates[row] = {
+                    'created': getattr(info, 'st_birthtime', info.st_ctime if os.name == 'nt' else None),
+                    'modified': info.st_mtime,
+                }
+            self.update_date_cells(row)
             if is_folder:
                 self.folders[row] = entry
                 continue
             suffix = entry.suffix.lower()
             if suffix in self.VIDEO_SUFFIXES:
+                if get_ffmpeg_exe is not None:
+                    media_dates.append((row, read_video_dates))
                 if get_ffmpeg_exe is None:
                     missing_decoder = True
                 else:
                     thumbnails.append((row, entry))
             elif suffix in self.IMAGE_SUFFIXES or suffix in self.JPEG_SUFFIXES:
+                if Image is not None:
+                    media_dates.append((row, read_photo_dates))
                 if (Image is not None or suffix in {'.png', '.gif'}
                         or (suffix in self.JPEG_SUFFIXES and get_ffmpeg_exe is not None)):
                     thumbnails.append((row, entry))
@@ -253,6 +310,39 @@ class FolderPreview(ctk.CTkFrame):
         self.sort_rows()
         thumbnails.sort(key=lambda item: item[1].suffix.lower() in self.VIDEO_SUFFIXES)
         self.load_thumbnails(iter(thumbnails))
+        self.load_dates(iter(media_dates))
+
+    def update_date_cells(self, row):
+        for field in self.DATE_COLUMNS:
+            value = self.dates[row].get(field)
+            text = '' if value is None else datetime.fromtimestamp(value).strftime('%Y-%m-%d %H:%M:%S')
+            self.tree.set(row, field, text)
+
+    def load_dates(self, rows):
+        item = next(rows, None)
+        if item is None:
+            self.date_job = None
+            if self.sort_field.get() in ('taken', 'media_created'):
+                self.sort_rows()
+            return
+        row, reader = item
+        self.pending_dates = self.date_worker.submit(reader, self.entries[row])
+        self.date_job = self.after(25, self.show_dates, row, rows)
+
+    def show_dates(self, row, rows):
+        if not self.pending_dates.done():
+            self.date_job = self.after(25, self.show_dates, row, rows)
+            return
+        self.dates[row].update(self.pending_dates.result())
+        self.pending_dates = None
+        self.update_date_cells(row)
+        self.load_dates(rows)
+
+    def sort_by(self, field):
+        descending = field == self.sort_field.get() and not self.sort_descending.get()
+        self.sort_field.set(field)
+        self.sort_descending.set(descending)
+        self.sort_rows()
 
     def sort_rows(self):
         field = self.sort_field.get()
@@ -268,12 +358,19 @@ class FolderPreview(ctk.CTkFrame):
                 info = entry.stat()
             except OSError:
                 return -1
-            return info.st_mtime_ns if field == 'modified' else info.st_size
+            return info.st_size
 
         rows = sorted(
-            self.entries, key=lambda row: natural_key(self.entries[row].name), reverse=descending,
+            self.entries, key=lambda row: natural_key(self.entries[row].name),
+            reverse=descending if field not in self.DATE_COLUMNS else False,
         )
-        if field != 'name':
+        if field in self.DATE_COLUMNS:
+            def date_key(row):
+                value = self.dates[row].get(field)
+                return (value is None, 0 if value is None else -value if descending else value)
+
+            rows.sort(key=date_key)
+        elif field != 'name':
             rows.sort(key=sort_value, reverse=descending)
         rows.sort(key=lambda row: row not in self.folders)
         self.tree.set_children('', *rows)
@@ -386,6 +483,21 @@ class FolderPreview(ctk.CTkFrame):
         self.clipboard_clear()
         self.clipboard_append(entry.name.removesuffix(file_suffix(entry.name)))
 
+    def show_file_properties(self):
+        entry = self.context_file
+        if entry is None:
+            return
+        parent = self.winfo_toplevel()
+        # SHOP_FILEPATH tells the Windows Shell that the argument is a full file path.
+        shop_filepath = 2
+        properties = ctypes.windll.shell32.SHObjectProperties
+        properties.argtypes = (wintypes.HWND, wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR)
+        properties.restype = wintypes.BOOL
+        if not entry.is_file() or not properties(parent.winfo_id(), shop_filepath, str(entry), None):
+            messagebox.showerror(
+                self.translate('menu.file_properties'), self.translate('error.file_properties'), parent=parent,
+            )
+
     def go_up(self):
         if self.folder is not None:
             self.navigate(self.folder.parent)
@@ -393,12 +505,24 @@ class FolderPreview(ctk.CTkFrame):
     def selected_files(self):
         return tuple(self.entries[row] for row in self.selected_rows)
 
-    def toggle_clicked_file(self, event):
-        self.toggle_file(self.tree.identify_row(event.y))
+    def select_clicked_row(self, event):
+        self.select_row(self.tree.identify_row(event.y))
 
-    def toggle_file(self, row):
+    def highlight_folder(self, row=None):
+        if self.highlighted_folder is not None:
+            self.tree.item(self.highlighted_folder, tags=())
+        self.highlighted_folder = row
+        if row is not None:
+            self.tree.item(row, tags=('chosen',))
+
+    def select_row(self, row):
+        if row in self.folders:
+            self.tree.focus(row)
+            self.highlight_folder(row)
+            return
         if row not in self.entries or not self.entries[row].is_file():
             return
+        self.highlight_folder()
         self.tree.focus(row)
         if row in self.selected_rows:
             del self.selected_rows[row]

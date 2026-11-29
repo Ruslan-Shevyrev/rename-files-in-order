@@ -196,4 +196,6 @@ def run():
         for field in (path_entry, name_entry, start_number_entry):
             field.bind('<Control-KeyPress>', handle_clipboard_shortcut)
     path_entry.focus_set()
+    if root.tk.call('tk', 'windowingsystem') == 'win32':
+        root.after_idle(root.state, 'zoomed')
     root.mainloop()
