@@ -4,6 +4,8 @@
 
 A desktop utility for batch renaming files. Number files in the order you click their thumbnails, or use filename order.
 
+![Rename Files in Order showing photo thumbnails and numbered selections](assets/screenshots/main-window-en.png)
+
 ## Download and run
 
 Download `RenameFilesInOrder-{VERSION}-windows-x64.zip` from [Releases](https://github.com/Ruslan-Shevyrev/rename-files-in-order/releases), extract the entire archive, and open `RenameFilesInOrder.exe`. The packaged app runs without a separate Python installation.

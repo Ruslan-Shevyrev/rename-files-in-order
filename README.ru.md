@@ -4,6 +4,8 @@
 
 Графическая утилита для пакетного переименования файлов. Можно пронумеровать файлы в порядке кликов по миниатюрам или по имени.
 
+![Окно Rename Files in Order с миниатюрами и номерами выбранных файлов](assets/screenshots/main-window-ru.png)
+
 ## Скачать и запустить
 
 Скачайте архив `RenameFilesInOrder-{VERSION}-windows-x64.zip` со страницы [Releases](https://github.com/Ruslan-Shevyrev/rename-files-in-order/releases), распакуйте его целиком и откройте `RenameFilesInOrder.exe`. Устанавливать Python для запуска готовой версии не нужно.
