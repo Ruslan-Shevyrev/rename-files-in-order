@@ -11,8 +11,8 @@ from .folder_preview import FolderPreview
 from ..localization import DEFAULT_LANGUAGE, LANGUAGES, translate
 from ..renamer import rename_files
 from .ui_theme import (
-    ACCENT, BACKGROUND, BORDER, FIELD, FONT, HEADING_FONT, HOVER, MUTED, PANEL_STYLE,
-    TEXT, WHITE, active_color, button, configure_native_widgets, entry,
+    ACCENT, ACCENT_TEXT, BACKGROUND, BORDER, FIELD, FONT, HEADING_FONT, HOVER, MUTED, PANEL_STYLE,
+    TEXT, active_color, button, configure_native_widgets, entry,
 )
 
 
@@ -183,7 +183,7 @@ def run():
         ctk.CTkCheckBox(
             form, variable=append_remaining, onvalue=True, offvalue=False,
             font=FONT, text_color=TEXT, fg_color=ACCENT, hover_color=HOVER,
-            border_color=BORDER, checkmark_color=WHITE, checkbox_width=20, checkbox_height=20,
+            border_color=BORDER, checkmark_color=ACCENT_TEXT, checkbox_width=20, checkbox_height=20,
         ), 'option.append_remaining',
     ).grid(row=4, column=1, columnspan=2, sticky='w', padx=8, pady=(12, 0))
     localized(button(form, primary=True, command=submit), 'button.rename').grid(

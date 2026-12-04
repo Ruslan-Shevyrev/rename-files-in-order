@@ -5,24 +5,25 @@ import customtkinter as ctk
 
 
 # CustomTkinter colors are ordered as (light, dark).
-BACKGROUND = ('#f0f2f8', '#171923')
-PANEL = ('#f8f9fd', '#191e2f')
-FIELD = ('#ffffff', '#23283c')
-BORDER = ('#b7c1d4', '#42495f')
-PANEL_BORDER = ('#c6cede', '#30374d')
-TEXT = ('#20263a', '#f4f2fb')
-MUTED = ('#4f5c73', '#b9bdd1')
-DISABLED = ('#67758a', '#9398ad')
-ACCENT = ('#315a9c', '#7446ee')
-ACCENT_HOVER = ('#264a82', '#895dff')
-HOVER = ('#e6e9f7', '#353d55')
-TABLE = ('#ffffff', '#1c1e28')
-TABLE_BORDER = ('#cbd3e3', '#404250')
-TABLE_HEADING = ('#e8ecf6', '#272935')
-TABLE_HEADING_HOVER = ('#dde2f2', '#343052')
-TABLE_HEADING_PRESSED = ('#cfd6ed', '#4a347a')
-SELECTION = ('#5e2cb8', '#513ca0')
+BACKGROUND = ('#f0f2f8', '#101922')
+PANEL = ('#f8f9fd', '#14202a')
+FIELD = ('#ffffff', '#182630')
+BORDER = ('#b7c1d4', '#405460')
+PANEL_BORDER = ('#c6cede', '#2b3d49')
+TEXT = ('#20263a', '#f3f8fc')
+MUTED = ('#4f5c73', '#aebfc9')
+DISABLED = ('#67758a', '#82949f')
+ACCENT = ('#315a9c', '#54c8a7')
+ACCENT_HOVER = ('#264a82', '#6cdbbb')
+HOVER = ('#e6e9f7', '#263a46')
+TABLE = ('#ffffff', '#121e27')
+TABLE_BORDER = ('#cbd3e3', '#344955')
+TABLE_HEADING = ('#e8ecf6', '#192b36')
+TABLE_HEADING_HOVER = ('#dde2f2', '#263d48')
+TABLE_HEADING_PRESSED = ('#cfd6ed', '#31525b')
+SELECTION = ('#5e2cb8', '#24564e')
 WHITE = '#ffffff'
+ACCENT_TEXT = (WHITE, '#101922')
 FONT = ('Segoe UI', 13)
 HEADING_FONT = ('Segoe UI', 18, 'bold')
 PANEL_STYLE = dict(fg_color=PANEL, border_color=PANEL_BORDER, border_width=1, corner_radius=12)
@@ -59,7 +60,7 @@ def configure_native_widgets(root):
 
 def button(parent, *, primary=False, **options):
     return ctk.CTkButton(
-        parent, font=FONT, text_color=WHITE if primary else TEXT, text_color_disabled=DISABLED,
+        parent, font=FONT, text_color=ACCENT_TEXT if primary else TEXT, text_color_disabled=DISABLED,
         fg_color=ACCENT if primary else FIELD, hover_color=ACCENT_HOVER if primary else HOVER,
         border_width=0 if primary else 1, border_color=BORDER, corner_radius=8,
         width=110, height=34, **options,

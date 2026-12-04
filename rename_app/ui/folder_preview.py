@@ -11,7 +11,7 @@ import customtkinter as ctk
 
 from ..media_dates import read_photo_dates, read_video_dates
 from ..renamer import file_suffix, natural_key
-from .ui_theme import ACCENT, ACCENT_HOVER, BORDER, FONT, HEADING_FONT, HOVER, MUTED, PANEL, PANEL_STYLE, SELECTION, TEXT, WHITE, active_color, add_tooltip
+from .ui_theme import ACCENT, ACCENT_HOVER, ACCENT_TEXT, BORDER, FONT, HEADING_FONT, HOVER, MUTED, PANEL, PANEL_STYLE, SELECTION, TEXT, WHITE, active_color, add_tooltip
 
 try:
     from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageTk
@@ -229,29 +229,29 @@ class FolderPreview(ctk.CTkFrame):
             icon.put(active_color(ACCENT_HOVER), to=(6, 11, 20, 18))
             icon.put(active_color(ACCENT), to=(6, 15, 38, 34))
         else:
-            icon.put(active_color(('#658dbc', '#8773bc')), to=(11, 6, 33, 38))
-            icon.put(active_color(('#e5f0ff', '#352b54')), to=(12, 7, 32, 37))
+            icon.put(active_color(('#658dbc', '#89a0ac')), to=(11, 6, 33, 38))
+            icon.put(active_color(('#e5f0ff', '#233641')), to=(12, 7, 32, 37))
             for y in (16, 21, 26):
-                icon.put(active_color(('#315a9c', '#b7a4ee')), to=(16, y, 28, y + 1))
+                icon.put(active_color(('#315a9c', '#8ccbbb')), to=(16, y, 28, y + 1))
         return icon
 
     def make_up_icon(self):
         icon = tk.PhotoImage(master=self, width=22, height=20)
         icon.put(active_color(ACCENT_HOVER), to=(2, 4, 10, 10))
         icon.put(active_color(ACCENT), to=(2, 7, 20, 17))
-        icon.put('#ffffff', to=(10, 9, 12, 15))
+        icon.put(active_color(ACCENT_TEXT), to=(10, 9, 12, 15))
         for offset in range(4):
-            icon.put('#ffffff', to=(10 - offset, 7 + offset, 12 + offset, 8 + offset))
+            icon.put(active_color(ACCENT_TEXT), to=(10 - offset, 7 + offset, 12 + offset, 8 + offset))
         return icon
 
     def make_explorer_icon(self):
         icon = tk.PhotoImage(master=self, width=22, height=20)
         icon.put(active_color(ACCENT_HOVER), to=(2, 4, 10, 9))
         icon.put(active_color(ACCENT), to=(2, 7, 20, 17))
-        icon.put(WHITE, to=(13, 7, 19, 9))
-        icon.put(WHITE, to=(17, 8, 19, 13))
+        icon.put(active_color(ACCENT_TEXT), to=(13, 7, 19, 9))
+        icon.put(active_color(ACCENT_TEXT), to=(17, 8, 19, 13))
         for offset in range(6):
-            icon.put(WHITE, to=(11 + offset, 13 - offset, 13 + offset, 15 - offset))
+            icon.put(active_color(ACCENT_TEXT), to=(11 + offset, 13 - offset, 13 + offset, 15 - offset))
         return icon
 
     def show_folder(self, folder):
@@ -488,10 +488,10 @@ class FolderPreview(ctk.CTkFrame):
         diameter = 32
         badge = Image.new('RGBA', (diameter * 2, diameter * 2))
         draw = ImageDraw.Draw(badge)
-        draw.ellipse((1, 1, 62, 62), fill=active_color(ACCENT), outline=active_color(('#a8c8f4', '#d4baff')), width=3)
+        draw.ellipse((1, 1, 62, 62), fill=active_color(ACCENT), outline=active_color(('#a8c8f4', '#6cdbbb')), width=3)
         label = str(number)
         font = ImageFont.load_default(size=min(30, 84 // len(label)))
-        draw.text((32, 32), label, font=font, fill='white', anchor='mm', stroke_width=1)
+        draw.text((32, 32), label, font=font, fill=active_color(ACCENT_TEXT), anchor='mm', stroke_width=1)
         badge = badge.resize((diameter, diameter), Image.Resampling.LANCZOS)
         badge_image = ImageTk.PhotoImage(badge, master=self)
         size = self.THUMBNAIL_SIZE
